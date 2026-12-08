@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+__data/
+__images/
+.ipynb_checkpoints/
+qedc_black/
+*.log

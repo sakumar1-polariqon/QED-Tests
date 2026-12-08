@@ -1,0 +1,22 @@
+{
+ "chips_cm": {
+  "1": [
+   0,
+   0
+  ],
+  "2": [
+   12,
+   0
+  ],
+  "3": [
+   12,
+   6
+  ],
+  "4": [
+   0,
+   6
+  ]
+ },
+ "pickup_offset_cm": 1.0,
+ "_comment": "chip positions (cm) and vertical offset of each pickup below its chip; edit to the real layout. distance emitter k -> pickup j = sqrt(|xy_k-xy_j|^2 + offset^2)"
+}

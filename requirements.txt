@@ -1,0 +1,9 @@
+numpy
+scipy
+matplotlib
+pyserial
+qiskit
+qiskit-aer
+networkx
+scikit-learn
+openpyxl

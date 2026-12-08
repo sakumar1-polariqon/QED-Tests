@@ -1,0 +1,265 @@
+{
+ "_comment": "Black bench device configuration for QED-C benchmark runs (protocol v2). ESP32 native GPIO, no MCP23017. Firmware sketch_BK1_r5: all four readout channels on the ESP32's own ADC1 (Ch0=GPIO35, Ch1=GPIO34, Ch2=GPIO39, Ch3=GPIO36), READ reports TRUE volts, unipolar 0..~3.1 V. Command syntax: <LINE> PULSE <us> [PRE n] [READ n] [DURING], replies 'OK <cmd>'.",
+ "device": "black",
+ "serial": {
+  "port": "COM4",
+  "baud": 115200,
+  "banner_timeout_s": 8.0,
+  "command_timeout_s": 3.0
+ },
+ "commands": {
+  "_comment": "sketch_BK1_r5 syntax. {line} = GATE1..4|LASER1..4|IR1..4 (also GATES, LASERS, IRS, ALLGATES, ALLLASERS, WAIT), {us} microseconds. Replies 'OK <cmd>'/'ERR <cmd>'. READ: 'ADC Measurements (V): Ch0: x, Ch1: y, Ch2: z, Ch3: w' in true volts; sampled pulses prefix lines with PREk / DUR T-x.xms / T+x.xms. Extra: SRC, ESPAVG <n>, NOISE, VOLTS, SURVEY.",
+  "init": "INIT",
+  "read": "READ",
+  "pulse": "{line} PULSE {us}",
+  "on": "{line} ON",
+  "off": "{line} OFF",
+  "gain": "GAIN {gain}",
+  "survey": "SURVEY",
+  "volts": "VOLTS",
+  "noise": "NOISE",
+  "reply_ok": "OK",
+  "reply_err": "ERR",
+  "read_regex": "Ch0:\\s*([-+]?\\d*\\.?\\d+).*?Ch1:\\s*([-+]?\\d*\\.?\\d+).*?Ch2:\\s*([-+]?\\d*\\.?\\d+).*?Ch3:\\s*([-+]?\\d*\\.?\\d+)",
+  "read_units": "V (true volts, ESP32 ADC1)"
+ },
+ "lines": [
+  "GATE1",
+  "GATE2",
+  "GATE3",
+  "GATE4",
+  "LASER1",
+  "LASER2",
+  "LASER3",
+  "LASER4",
+  "IR1",
+  "IR2",
+  "IR3",
+  "IR4"
+ ],
+ "gpio_pins": {
+  "GATE1": 17,
+  "GATE2": 19,
+  "GATE3": 26,
+  "GATE4": 32,
+  "LASER1": 4,
+  "LASER2": 5,
+  "LASER3": 14,
+  "LASER4": 25,
+  "IR1": 16,
+  "IR2": 18,
+  "IR3": 27,
+  "IR4": 33
+ },
+ "visible_lasers": [
+  "LASER1",
+  "LASER2",
+  "LASER3",
+  "LASER4"
+ ],
+ "syscheck": {
+  "_comment": "Values are true volts (key names kept for compatibility). A channel at 0.000 is at/below ground (FLOOR); ~3.1 is saturated.",
+  "adc_sane_min_mV": -0.001,
+  "adc_sane_max_mV": 3.3,
+  "ch3_range_mV": [
+   0.02,
+   3.05
+  ],
+  "adc_samples": 10,
+  "require_laser_flash_confirm": true
+ },
+ "timing": {
+  "_comment": "v2 protocol. reset_wait_s: discharge wait before each shot (--e1 measures it, --reset overrides). pre_reads: firmware PRE reads before any pulse (shot pre window = charge state). Each pulse: edge_pre_reads PRE, DURING sampling, edge_post_reads READ after the edge; inter_pulse_gap_s pacing. final_reads: extra WAIT reads after the last pulse. sample_s: approx firmware read spacing at ESPAVG 4. Nov 10 pm: pre 48 / final 64 reads (~1.3 s / 1.7 s at ESPAVG 4) to halve the window-mean scatter seen at 12/16.",
+  "reset_wait_s": 8.0,
+  "pre_reads": 48,
+  "edge_pre_reads": 4,
+  "edge_post_reads": 16,
+  "final_reads": 64,
+  "inter_pulse_gap_s": 0.8,
+  "sample_s": 0.026
+ },
+ "readout": {
+  "mode": "calibrated",
+  "_comment": "level = mean(final window) - mean(shot pre window) [charge-compensated; pre level logged]; env = sd(final)/sd(pre) [radiation envelope]. Decision rule per chip from calibration.json (statistic with larger |d'|, midpoint threshold, sign). Config thresholds are the fallback only."
+ },
+ "qubits": {
+  "_comment": "Logical qubit k -> chip k+1 -> ADC channel. threshold/sign are the fallback when no calibration rule exists.",
+  "0": {
+   "name": "chip 1 (ch0, GPIO35)",
+   "channel": 0,
+   "sign": 0,
+   "threshold": 0.004,
+   "threshold_units": "true volts (fallback only)",
+   "relative": false
+  },
+  "1": {
+   "name": "chip 2 (ch1, GPIO34)",
+   "channel": 1,
+   "sign": 0,
+   "threshold": 0.004,
+   "threshold_units": "true volts (fallback only)",
+   "relative": false
+  },
+  "2": {
+   "name": "chip 3 (ch2, GPIO39)",
+   "channel": 2,
+   "sign": 0,
+   "threshold": 0.004,
+   "threshold_units": "true volts (fallback only)",
+   "relative": false
+  },
+  "3": {
+   "name": "chip 4 (ch3, GPIO36)",
+   "channel": 3,
+   "sign": 0,
+   "threshold": 0.004,
+   "threshold_units": "true volts (fallback only)",
+   "relative": false
+  }
+ },
+ "gate_map": {
+  "_comment": "Per-qubit recipes use {q} = chip number (qubit index + 1); two-qubit recipes use {q0} control / {q1} target, 'together' = back to back. Rotation by pulse COUNT (Oct 29 finding): x = 4 pulses (pi), sx = h = 2 (pi/2), rx count_per_pi 4. rz/z/s/t are frame rotations: compile at optimisation level 3 so H.H cancels; any surviving rz is dropped and counted. All entries are candidates until the calibration block separates them.",
+  "single": {
+   "x": [
+    {
+     "pulse": "GATE{q}",
+     "ms": 20,
+     "count": 4
+    }
+   ],
+   "h": [
+    {
+     "pulse": "GATE{q}",
+     "ms": 20,
+     "count": 2
+    }
+   ],
+   "sx": [
+    {
+     "pulse": "GATE{q}",
+     "ms": 20,
+     "count": 2
+    }
+   ],
+   "rx": [
+    {
+     "pulse": "GATE{q}",
+     "ms": 20,
+     "count_per_pi": 4
+    }
+   ],
+   "ry": [
+    {
+     "pulse": "LASER{q}",
+     "ms": 200,
+     "count_per_pi": 2
+    }
+   ],
+   "rz": [
+    {
+     "virtual_z": true
+    }
+   ],
+   "z": [
+    {
+     "virtual_z": true
+    }
+   ],
+   "s": [
+    {
+     "virtual_z": true
+    }
+   ],
+   "t": [
+    {
+     "virtual_z": true
+    }
+   ],
+   "id": []
+  },
+  "two_qubit": {
+   "cx": [
+    {
+     "together": [
+      {
+       "pulse": "GATE{q0}",
+       "ms": 20
+      },
+      {
+       "pulse": "GATE{q1}",
+       "ms": 20
+      }
+     ],
+     "count": 2
+    }
+   ],
+   "cz": [
+    {
+     "together": [
+      {
+       "pulse": "GATE{q0}",
+       "ms": 20
+      },
+      {
+       "pulse": "GATE{q1}",
+       "ms": 20
+      }
+     ],
+     "count": 2
+    }
+   ],
+   "crz": [
+    {
+     "together": [
+      {
+       "pulse": "GATE{q0}",
+       "ms": 20
+      },
+      {
+       "pulse": "GATE{q1}",
+       "ms": 20
+      }
+     ],
+     "count": 2
+    }
+   ],
+   "swap": [
+    {
+     "together": [
+      {
+       "pulse": "GATE{q0}",
+       "ms": 20
+      },
+      {
+       "pulse": "GATE{q1}",
+       "ms": 20
+      }
+     ],
+     "count": 2
+    }
+   ]
+  }
+ },
+ "output": {
+  "root": "qedc_black",
+  "backend_id": "polariqon_black"
+ },
+ "adc": {
+  "_comment": "gain applies only to ADS1115 channels (none by default on r5). saturation_value: ESP32 full scale ~3.1 V. espavg: ESPAVG sent at connect (4 -> ~25 ms per READ).",
+  "gain": 2,
+  "saturation_value": 3.1,
+  "floor_value": 0.0,
+  "espavg": 256,
+  "_espavg_note": "256 = firmware max, ~11 ms per READ; integrates ~25 periods of the ~2.4 kHz pickup oscillation (see Black_readout_oscillation_note_20261110.md)",
+  "sync_periods": 24
+ },
+ "calibration": {
+  "_comment": "In-session calibration block: WAIT null vs X recipe per chip, n trials each, shuffled; sets each chip's rule and reports d' and cross-talk. e1_seconds: READ stream length for --e1.",
+  "x_recipe": {
+   "line": "GATE{q}",
+   "ms": 20,
+   "count": 4
+  },
+  "e1_seconds": 60
+ }
+}
